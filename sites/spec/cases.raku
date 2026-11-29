@@ -18,9 +18,13 @@
 #     writes src/data/cases.tsv), and what Rakudo says about each test was
 #     recorded there too. A build reads that one file.
 #
-#   * The Rakudo verdict belongs to a TEST, not to a rule: it says whether the
-#     whole file passes on Rakudo. So it is printed once, on the test's heading,
-#     and never on a rule — a rule-level badge would claim a check nobody made.
+#   * A verdict belongs to a TEST, not to a rule: it says whether the whole file
+#     passes. So it is printed once, on the test's heading, and never on a rule
+#     — a rule-level badge would claim a check nobody made.
+#
+#   * A heading names BOTH engines. "Passes on Rakudo" alone says nothing about
+#     Raku++, and for a sibling family it hid that Raku++ differs from Rakudo on
+#     some of the probes. So every heading says what each engine did.
 #
 # Must run after build.raku, which owns out/ and clears it with --clean.
 
@@ -123,12 +127,14 @@ class Case {
     has Str  $.id;        # test name, a dot, the rule's number in that test's header
     has Str  $.area;
     has Str  $.scope;     # language | divergence
-    has Str  $.rakudo;    # of the TEST: pass | fail | timeout | family
+    has Str  $.rakupp;    # of the TEST, under Raku++: pass | fail | timeout | family
+    has Str  $.rakudo;    # of the TEST, under Rakudo: pass | fail | timeout | family
     has Str  $.cause;     # of a test that does not pass
     has Bool $.sure;      # False: the header did not state the rule plainly
     has Str  $.date;
     has Str  $.probe;     # path of the test in the rakupp repository
     has Int  $.nprobes;   # a sibling family's probe count
+    has Int  $.agree;     # …and on how many of them Raku++ gives Rakudo's answer
     has Str  $.commit;
     has      @.refs;
     has      @.also;      # other tests whose header states the same rule
@@ -138,12 +144,18 @@ class Case {
     method test(--> Str)    { $!id.substr(0, $!id.rindex('.')) }
     method num(--> Str)     { $!id.substr($!id.rindex('.') + 1) }
     method family(--> Bool) { $!probe.starts-with('t/siblings') }
+    method own(--> Bool)    { $!cause eq 'drives-rakupp' }
+    # Confirmed: both engines run the test and both pass, or Raku++ gives
+    # Rakudo's answer on every probe of the family.
+    method confirmed(--> Bool) {
+        self.family ?? $!agree == $!nprobes !! ($!rakupp eq 'pass' && $!rakudo eq 'pass')
+    }
 }
 
 sub load-cases(Str $path --> Array) {
     my @lines = slurp($path).lines;
     my @head  = @lines.shift.split("\t");
-    my @want  = <id area scope rakudo cause sure date probe nprobes commit refs also rule example>;
+    my @want  = <id area scope rakupp rakudo cause sure date probe nprobes agree commit refs also rule example>;
     die "$path: columns are {@head.join(' ')}, expected {@want.join(' ')}"
         unless @head.join(' ') eq @want.join(' ');
     my @out;
@@ -153,10 +165,10 @@ sub load-cases(Str $path --> Array) {
         die "$path line {$ln + 2}: {@f.elems} fields, expected {@want.elems}"
             unless @f.elems == @want.elems;
         @out.push: Case.new(
-            id => @f[0], area => @f[1], scope => @f[2], rakudo => @f[3], cause => @f[4],
-            sure => (@f[5] eq '1'), date => @f[6], probe => @f[7], nprobes => @f[8].Int,
-            commit => @f[9], refs => @f[10].words.Array, also => @f[11].words.Array,
-            rule => @f[12], example => @f[13]);
+            id => @f[0], area => @f[1], scope => @f[2], rakupp => @f[3], rakudo => @f[4], cause => @f[5],
+            sure => (@f[6] eq '1'), date => @f[7], probe => @f[8], nprobes => @f[9].Int, agree => @f[10].Int,
+            commit => @f[11], refs => @f[12].words.Array, also => @f[13].words.Array,
+            rule => @f[14], example => @f[15]);
     }
     @out
 }
@@ -174,25 +186,40 @@ my %DIVERGES;         # test name -> number of divergence records
 
 sub area-url(Str $slug --> Str) { base() ~ '/' ~ $slug ~ '/' }
 
-# What Rakudo said about a test: (label, css class, tooltip).
-sub verdict(Case $c) {
+# What the engines said about a test: one chip an engine, each (label, css
+# class, tooltip). A sibling family gets a single chip, because what it records
+# is the comparison itself.
+sub verdicts(Case $c) {
     my $o = %SITE<oracle>;
-    return ("{$c.nprobes} probes, Rakudo's answers", 'v-ok',
-            "A sibling family: {$c.nprobes} small programs, each with the output Rakudo gives committed beside it.")
-        if $c.rakudo eq 'family';
-    return ('passes on Rakudo', 'v-ok', "$o runs this test file as written and it passes.")
-        if $c.rakudo eq 'pass';
-    return ('times out on Rakudo', 'v-diff', "$o did not finish this test file in 90 seconds.")
-        if $c.rakudo eq 'timeout';
-    return ('Raku++ only', 'v-skip',
-            "The test drives Raku++ itself (a compile flag, a backend, its own executable), so Rakudo cannot run it.")
-        if $c.cause eq 'drives-rakupp';
+    my $e = %SITE<engine>;
+    if $c.family {
+        my $n = $c.nprobes;
+        my $m = $c.agree;
+        return (("Raku++ matches Rakudo on all $n probes", 'v-ok',
+                 "A sibling family: $n small programs, each with the output Rakudo gives committed beside it. " ~
+                 "$e gives the same output on every one."),)
+            if $m == $n;
+        return (("Raku++ matches Rakudo on $m of $n probes", 'v-part',
+                 "A sibling family: $n small programs, each with the output Rakudo gives committed beside it. " ~
+                 "$e gives the same output on $m; the other {$n - $m} are known divergences, and which rule they touch has not been looked at."),);
+    }
+    my @chips;
+    if    $c.rakupp eq 'pass'    { @chips.push(('Raku++ passes', 'v-ok', "$e runs this test file and it passes.")) }
+    elsif $c.rakupp eq 'timeout' { @chips.push(('Raku++ times out', 'v-diff', "$e did not finish this test file in 90 seconds.")) }
+    elsif $c.rakupp eq 'skip'    { @chips.push(('Raku++ not run', 'v-skip', "The test needs a module that was not installed when it was run.")) }
+    else                         { @chips.push(('Raku++ does not pass', 'v-diff', "$e runs this test file and it does not pass.")) }
+
     my %why =
         'assertions-fail'  => 'it runs, and some of its checks fail',
         'compile-refused'  => 'it is refused at compile time',
         'dies-at-run-time' => 'it dies at run time';
-    ('differs on Rakudo', 'v-diff',
-     "$o does not pass this test file: {%why{$c.cause} // 'it fails'}. Which rule that touches has not been looked at.")
+    if    $c.rakudo eq 'pass'    { @chips.push(('Rakudo passes', 'v-ok', "$o runs this test file as written and it passes.")) }
+    elsif $c.rakudo eq 'timeout' { @chips.push(('Rakudo times out', 'v-diff', "$o did not finish this test file in 90 seconds.")) }
+    elsif $c.own                 { @chips.push(('Rakudo cannot run it', 'v-skip',
+                                       "The test drives Raku++ itself (a compile flag, a backend, its own executable), so Rakudo cannot run it.")) }
+    else                         { @chips.push(('Rakudo does not pass', 'v-diff',
+                                       "$o does not pass this test file: {%why{$c.cause} // 'it fails'}. Which rule that touches has not been looked at.")) }
+    @chips
 }
 
 sub ref-html(Str $r --> Str) {
@@ -210,7 +237,9 @@ sub ref-html(Str $r --> Str) {
 sub group-html(@cases, Str :$page-area = '', Bool :$show-area = False --> Str) {
     my $c    = @cases[0];
     my $test = $c.test;
-    my ($label, $cls, $tip) = verdict($c);
+    my $chips = verdicts($c).map(-> ($label, $cls, $tip) {
+        '<span class="case-verdict ' ~ $cls ~ '" title="' ~ esc-attr($tip) ~ '">' ~ esc($label) ~ '</span>'
+    }).join;
     my @meta;
     @meta.push(esc($c.date));
     @meta.push('<a href="' ~ %SITE<rakupp> ~ '/commit/' ~ esc-attr($c.commit) ~ '">' ~ esc($c.commit) ~ '</a>');
@@ -229,12 +258,11 @@ sub group-html(@cases, Str :$page-area = '', Bool :$show-area = False --> Str) {
     }
 
     my @parts =
-        '<section class="case" id="' ~ esc-attr($test) ~ '" data-rakudo="' ~ $c.rakudo ~
-            ($c.cause eq 'drives-rakupp' ?? '-own' !! '') ~ '">' ~
+        '<section class="case" id="' ~ esc-attr($test) ~ '" data-confirmed="' ~ ($c.confirmed ?? '1' !! '0') ~ '">' ~
         '<header class="case-head">' ~
         '<a class="case-name" href="' ~ %SITE<rakupp> ~ '/blob/main/' ~ esc-attr($c.probe) ~ '">' ~
             '<code>' ~ esc($test) ~ '</code></a>' ~
-        '<span class="case-verdict ' ~ $cls ~ '" title="' ~ esc-attr($tip) ~ '">' ~ esc($label) ~ '</span>' ~
+        '<span class="case-verdicts">' ~ $chips ~ '</span>' ~
         '<span class="case-meta">' ~ @meta.join(' · ') ~ '</span>' ~
         '</header><ol class="case-rules">';
     for @cases -> $r {
@@ -287,7 +315,7 @@ sub filter-html(Str $what --> Str) {
     '<div class="case-filter">' ~
     '<input type="search" id="case-q" placeholder="Filter ' ~ esc-attr($what) ~ '…" ' ~
         'aria-label="Filter ' ~ esc-attr($what) ~ '" autocomplete="off" spellcheck="false">' ~
-    '<label><input type="checkbox" id="case-open"> only tests Rakudo does not pass</label>' ~
+    '<label><input type="checkbox" id="case-open"> only tests not confirmed on both engines</label>' ~
     '<span class="case-count" id="case-n" aria-live="polite"></span>' ~
     '</div>'
 }
@@ -327,7 +355,7 @@ sub nav-html(%count, Str $current --> Str) {
     @parts.push('<div class="nav-extra">' ~
         extra('reading', 'How to read a case') ~
         extra('divergences', 'Where Raku++ differs on purpose') ~
-        extra('open', 'Tests Rakudo does not pass') ~
+        extra('open', 'Not confirmed on both engines') ~
         '<a href="' ~ %SITE<rules-base> ~ '/">Raku Rules — every operator and type →</a>' ~
         '</div>');
     @parts.push('</div></nav>');
@@ -395,13 +423,14 @@ sub crumbs(Str $here --> Str) {
 
 sub render-area(%a, @cases --> Str) {
     my @groups = by-test(@cases);
-    my $pass   = @groups.grep({ .[0].rakudo eq 'pass' || .[0].rakudo eq 'family' }).elems;
+    my $ok     = @groups.grep({ .[0].confirmed }).elems;
     crumbs(%a<title>) ~
     '<h1>' ~ esc(%a<title>) ~ '</h1>' ~
     '<p class="lede">' ~ code-spans(%a<blurb>) ~ '</p>' ~
     '<p class="case-sum">' ~ plural(@cases.elems, 'rule') ~ ' from ' ~ plural(@groups.elems, 'test') ~
-        '. ' ~ %SITE<oracle> ~ ' passes ' ~ thousands($pass) ~ ' of those tests as written; the verdict ' ~
-        'is the test\'s, not each rule\'s. <a href="' ~ base() ~ '/reading/">How to read a case</a>.</p>' ~
+        '. ' ~ thousands($ok) ~ ' of those tests are confirmed on both engines: Raku++ and ' ~ %SITE<oracle> ~
+        ' both pass, or Raku++ gives Rakudo\'s answer on every probe of a family. The verdict is the ' ~
+        'test\'s, not each rule\'s. <a href="' ~ base() ~ '/reading/">How to read a case</a>.</p>' ~
     filter-html('these rules') ~
     @groups.map({ group-html($_, page-area => %a<slug>) }).join
 }
@@ -426,43 +455,74 @@ sub render-open(@cases --> Str) {
         %first{$c.test} //= $c;
         %n{$c.test}++;
     }
-    my @differ = %first.values.grep({ $_.rakudo eq 'fail' && $_.cause ne 'drives-rakupp' || $_.rakudo eq 'timeout' })
-                       .sort({ $_.cause ~ ' ' ~ $_.test });
-    my @own    = %first.values.grep({ $_.rakudo eq 'fail' && $_.cause eq 'drives-rakupp' }).sort({ $_.test });
+    my @tests  = %first.values.grep({ !.family });
+    my @ours   = @tests.grep({ .rakupp ne 'pass' && .rakupp ne 'skip' }).sort({ .test });
+    my @skip   = @tests.grep({ .rakupp eq 'skip' }).sort({ .test });
+    my @differ = @tests.grep({ .rakupp eq 'pass' && (.rakudo eq 'fail' && !.own || .rakudo eq 'timeout') })
+                       .sort({ .cause ~ ' ' ~ .test });
+    my @own    = @tests.grep({ .rakupp eq 'pass' && .rakudo eq 'fail' && .own }).sort({ .test });
+    my @fam    = %first.values.grep({ .family && .agree < .nprobes }).sort({ .test });
     my %why =
         'assertions-fail'  => 'runs; some checks fail',
         'compile-refused'  => 'refused at compile time',
         'dies-at-run-time' => 'dies at run time',
         'timeout'          => 'no result in 90 seconds';
+    my %ours-why = 'fail' => 'does not pass', 'timeout' => 'no result in 90 seconds';
 
-    my sub rows(@tests, Bool $with-why) {
-        @tests.map(-> $c {
-            '<tr><td><a href="' ~ area-url(%HOME-OF{$c.test}) ~ '#' ~ esc-attr($c.test) ~ '"><code>' ~
-            esc($c.test) ~ '</code></a></td>' ~
-            ($with-why ?? '<td>' ~ esc(%why{$c.cause} // $c.cause) ~ '</td>' !! '') ~
-            '<td class="num">' ~ %n{$c.test} ~ '</td><td class="num">' ~ esc($c.date) ~ '</td></tr>'
-        }).join
+    my sub link(Case $c --> Str) {
+        '<td><a href="' ~ area-url(%HOME-OF{$c.test}) ~ '#' ~ esc-attr($c.test) ~ '"><code>' ~
+        esc($c.test) ~ '</code></a></td>'
+    }
+    my sub tail(Case $c --> Str) {
+        '<td class="num">' ~ %n{$c.test} ~ '</td><td class="num">' ~ esc($c.date) ~ '</td></tr>'
+    }
+    my sub table(Str $middle-head, @rows --> Str) {
+        '<table class="dv case-table"><thead><tr><th>Test</th>' ~ $middle-head ~
+        '<th class="num">Rules</th><th class="num">Added</th></tr></thead><tbody>' ~ @rows.join ~ '</tbody></table>'
+    }
+    my sub count(@a --> Str) { ' <span class="case-h-n">' ~ @a.elems ~ '</span>' }
+
+    my $ours-html = '';
+    if @ours {
+        $ours-html =
+            '<h2 id="ours">Raku++ does not pass the test' ~ count(@ours) ~ '</h2>' ~
+            '<p>These are in Raku++\'s own regression suite and did not pass when this page\'s data was ' ~
+            'taken, on ' ~ esc(%SITE<engine>) ~ '.</p>' ~
+            table('<th>What happened</th>',
+                  @ours.map({ '<tr>' ~ link($_) ~ '<td>' ~ esc(%ours-why{.rakupp} // .rakupp) ~ '</td>' ~ tail($_) }));
     }
 
-    crumbs('Tests Rakudo does not pass') ~
-    '<h1>Tests Rakudo does not pass</h1>' ~
-    '<p class="lede">The work list: every test on this site that ' ~ %SITE<oracle> ~
-    ' does not pass as written.</p>' ~
-    '<p>A rule here is unconfirmed, not wrong. A test fails on Rakudo for one of three reasons: ' ~
-    'Rakudo changed after the test was written, the test needs something Rakudo does not have ' ~
-    'installed, or Raku++ holds a rule that Rakudo does not. Nobody has sorted these yet, and a ' ~
-    'failing test may hold several rules of which one is in question.</p>' ~
-    '<h2 id="differs">Rakudo runs the test and disagrees <span class="case-h-n">' ~ @differ.elems ~ '</span></h2>' ~
-    '<table class="dv case-table"><thead><tr><th>Test</th><th>What happened</th>' ~
-    '<th class="num">Rules</th><th class="num">Added</th></tr></thead><tbody>' ~
-    rows(@differ, True) ~ '</tbody></table>' ~
-    '<h2 id="own">Rakudo cannot run the test <span class="case-h-n">' ~ @own.elems ~ '</span></h2>' ~
+    crumbs('Not confirmed on both engines') ~
+    '<h1>Not confirmed on both engines</h1>' ~
+    '<p class="lede">The work list: every test on this site where Raku++ and ' ~ esc(%SITE<oracle>) ~
+    ' do not both say yes.</p>' ~
+    '<p>A rule here is unconfirmed, not wrong. Every test on this site is in Raku++\'s regression ' ~
+    'suite, so Raku++ is expected to pass it; what is open is whether Rakudo agrees. A test fails on ' ~
+    'Rakudo because Rakudo changed after the test was written, because the test needs something ' ~
+    'Rakudo does not have installed, or because Raku++ holds a rule that Rakudo does not. Nobody has ' ~
+    'sorted these yet, and a test may hold several rules of which one is in question.</p>' ~
+    $ours-html ~
+    '<h2 id="differs">Raku++ passes, Rakudo runs the test and does not' ~ count(@differ) ~ '</h2>' ~
+    table('<th>What Rakudo did</th>',
+          @differ.map({ '<tr>' ~ link($_) ~ '<td>' ~ esc(%why{.cause} // .cause) ~ '</td>' ~ tail($_) })) ~
+    '<h2 id="families">Raku++ differs from Rakudo on some probes of a family' ~ count(@fam) ~ '</h2>' ~
+    '<p>A sibling family is a set of small programs with Rakudo\'s output committed beside each. ' ~
+    'Here Raku++ is the one that differs: the probes below are known divergences, kept on a list ' ~
+    'that is only allowed to shrink. The family\'s rules still stand as what Rakudo does.</p>' ~
+    table('<th class="num">Probes</th><th class="num">Raku++ differs on</th>',
+          @fam.map({ '<tr>' ~ link($_) ~ '<td class="num">' ~ .nprobes ~ '</td><td class="num">' ~
+                     (.nprobes - .agree) ~ '</td>' ~ tail($_) })) ~
+    '<h2 id="own">Raku++ passes, Rakudo cannot run the test' ~ count(@own) ~ '</h2>' ~
     '<p>These tests drive Raku++ itself — a compile flag, another backend, its own executable — ' ~
     'while the rules their headers state are rules of the language. Each needs a probe that ' ~
     'Rakudo can run before its rules count as confirmed.</p>' ~
-    '<table class="dv case-table"><thead><tr><th>Test</th>' ~
-    '<th class="num">Rules</th><th class="num">Added</th></tr></thead><tbody>' ~
-    rows(@own, False) ~ '</tbody></table>'
+    table('', @own.map({ '<tr>' ~ link($_) ~ tail($_) })) ~
+    (@skip
+        ?? '<h2 id="skipped">Not run on Raku++: a module is missing' ~ count(@skip) ~ '</h2>' ~
+           '<p>These tests need a module from the ecosystem that was not installed, or did not load, ' ~
+           'when the data was taken. Raku++\'s own suite skips them in that case, and so does this page.</p>' ~
+           table('', @skip.map({ '<tr>' ~ link($_) ~ tail($_) }))
+        !! '')
 }
 
 sub render-reading(%stat --> Str) {
@@ -471,7 +531,7 @@ sub render-reading(%stat --> Str) {
     crumbs('How to read a case') ~
     qq:to/HTML/
     <h1>How to read a case</h1>
-    <p class="lede">What a case is, where its sentence came from, and what the Rakudo badge does and does not say.</p>
+    <p class="lede">What a case is, where its sentence came from, and what the badges on a test do and do not say.</p>
 
     <h2 id="what">What a case is</h2>
     <p>A case is one rule of Raku, in one sentence, with the test that holds it. The
@@ -485,8 +545,8 @@ sub render-reading(%stat --> Str) {
 
     <h2 id="page">What is on a page</h2>
     <p>Rules are grouped by the test they came from. The heading of a group is the test's name,
-    linked to the file in the <a href="$r">rakupp</a> repository; beside it are what Rakudo said
-    about the test, the date and the commit that added it, and any issue it cites. Under the heading
+    linked to the file in the <a href="$r">rakupp</a> repository; beside it are what Raku++ and
+    Rakudo each did with the test, the date and the commit that added it, and any issue it cites. Under the heading
     are that test's rules in this area, numbered as they appear in the test's header.</p>
     <p>A rule's address is the test's name and its number: <code>term-or-operator.2</code> is the second
     rule of <code>t/regression/term-or-operator.raku</code>. Click a number to get a link to that rule.</p>
@@ -504,21 +564,27 @@ sub render-reading(%stat --> Str) {
     {thousands(%stat<rules>)} are. The example under a rule, when there is one, is taken from the
     header and was not run for this site either.</p>
 
-    <h2 id="badge">What the Rakudo badge says</h2>
-    <p>Each test file was run under $o, once, as written.</p>
+    <h2 id="badge">What the badges say</h2>
+    <p>A test's heading says what each engine did with the test file. Both engines ran every file
+    once, as written: $o, and {%SITE<engine>}.</p>
     <table class="dv case-table"><thead><tr><th>Badge</th><th>Meaning</th><th class="num">Tests</th></tr></thead><tbody>
-    <tr><td><span class="case-verdict v-ok">passes on Rakudo</span></td><td>$o runs the file and every check in it passes.</td><td class="num">{thousands(%stat<pass>)}</td></tr>
-    <tr><td><span class="case-verdict v-ok">N probes, Rakudo's answers</span></td><td>A sibling family: many small programs, each with Rakudo's output committed beside it.</td><td class="num">{thousands(%stat<family>)}</td></tr>
-    <tr><td><span class="case-verdict v-diff">differs on Rakudo</span></td><td>$o runs the file and it does not pass.</td><td class="num">{thousands(%stat<differs>)}</td></tr>
-    <tr><td><span class="case-verdict v-diff">times out on Rakudo</span></td><td>No result in 90 seconds.</td><td class="num">{thousands(%stat<timeout>)}</td></tr>
-    <tr><td><span class="case-verdict v-skip">Raku++ only</span></td><td>The test drives Raku++ itself, so Rakudo cannot run it.</td><td class="num">{thousands(%stat<own>)}</td></tr>
+    <tr><td><span class="case-verdict v-ok">Raku++ passes</span></td><td>Raku++ runs the file and every check in it passes.</td><td class="num">{thousands(%stat<rakupp-pass>)}</td></tr>
+    <tr><td><span class="case-verdict v-diff">Raku++ does not pass</span></td><td>Raku++ runs the file and it does not pass, or does not finish in 90 seconds.</td><td class="num">{thousands(%stat<rakupp-no>)}</td></tr>
+    <tr><td><span class="case-verdict v-skip">Raku++ not run</span></td><td>The test needs an ecosystem module that was not installed, so neither the suite nor this site ran it.</td><td class="num">{thousands(%stat<rakupp-skip>)}</td></tr>
+    <tr><td><span class="case-verdict v-ok">Rakudo passes</span></td><td>Rakudo runs the file and every check in it passes.</td><td class="num">{thousands(%stat<rakudo-pass>)}</td></tr>
+    <tr><td><span class="case-verdict v-diff">Rakudo does not pass</span></td><td>Rakudo runs the file and it does not pass.</td><td class="num">{thousands(%stat<rakudo-fail>)}</td></tr>
+    <tr><td><span class="case-verdict v-diff">Rakudo times out</span></td><td>No result from Rakudo in 90 seconds.</td><td class="num">{thousands(%stat<rakudo-timeout>)}</td></tr>
+    <tr><td><span class="case-verdict v-skip">Rakudo cannot run it</span></td><td>The test drives Raku++ itself, so there is nothing for Rakudo to run.</td><td class="num">{thousands(%stat<own>)}</td></tr>
+    <tr><td><span class="case-verdict v-ok">Raku++ matches Rakudo on all N probes</span></td><td>A sibling family: many small programs, each with Rakudo's output committed beside it, and Raku++ gives the same output on every one.</td><td class="num">{thousands(%stat<fam-full>)}</td></tr>
+    <tr><td><span class="case-verdict v-part">Raku++ matches Rakudo on M of N probes</span></td><td>A sibling family where Raku++ still differs from Rakudo on some probes. The rules stand as what Rakudo does.</td><td class="num">{thousands(%stat<fam-part>)}</td></tr>
     </tbody></table>
-    <p>The badge is on the test, not on a rule, because that is all that was measured. A passing
-    test confirms a rule only if the test checks that rule, and a test that differs may hold five
-    rules of which one is in question. Giving each rule a probe of its own, with Rakudo's answer
-    beside it, is the next step and has not been done.</p>
-    <p>The tests behind the red and grey badges are listed on
-    <a href="{base()}/open/">Tests Rakudo does not pass</a>.</p>
+    <p>A test is <em>confirmed on both engines</em> when both pass it, or when Raku++ matches Rakudo
+    on every probe of a family: {thousands(%stat<confirmed>)} of the {thousands(%stat<tests>)} tests are.
+    The rest are listed on <a href="{base()}/open/">Not confirmed on both engines</a>.</p>
+    <p>The badges are on the test, not on a rule, because that is all that was measured. A passing
+    test confirms a rule only if the test checks that rule, and a test that one engine does not pass
+    may hold five rules of which one is in question. Giving each rule a probe of its own, with both
+    engines' answers beside it, is the next step and has not been done.</p>
 
     <h2 id="missing">What is not here</h2>
     <ul>
@@ -549,14 +615,14 @@ sub render-home(%stat, %count --> Str) {
     'a rulebook of the corners of the language — the places an implementation gets wrong first.</p>' ~
     '<p>The sentences were extracted from the tests on ' ~ esc(%SITE<extracted>) ~ ' and have not ' ~
     'been reviewed one by one. <a href="' ~ base() ~ '/reading/">How to read a case</a> says ' ~
-    'what that means and what the Rakudo badge on each test does and does not confirm.</p>' ~
+    'what that means and what the badges on each test do and do not confirm.</p>' ~
     '<div class="cov-tiles">' ~
       '<div class="tile"><b>' ~ thousands(%stat<rules>) ~ '</b><span>rules</span></div>' ~
       '<div class="tile"><b>' ~ thousands(%stat<tests>) ~ '</b><span>tests they come from</span></div>' ~
-      '<div class="tile"><b>' ~ thousands(%stat<pass> + %stat<family>) ~ '</b><span>of those tests pass on ' ~
+      '<div class="tile"><b>' ~ thousands(%stat<confirmed>) ~ '</b><span>confirmed on both Raku++ and ' ~
           esc(%SITE<oracle>) ~ '</span></div>' ~
-      '<div class="tile"><a href="' ~ base() ~ '/open/">' ~ thousands(%stat<differs> + %stat<timeout> + %stat<own>) ~
-          ' do not →</a></div>' ~
+      '<div class="tile"><a href="' ~ base() ~ '/open/">' ~ thousands(%stat<tests> - %stat<confirmed>) ~
+          ' are not →</a></div>' ~
       '<div class="tile"><a href="' ~ base() ~ '/divergences/">' ~ thousands(%stat<divergences>) ~
           ' divergences →</a></div>' ~
     '</div>' ~
@@ -613,18 +679,26 @@ sub MAIN() {
     }
     my %count = %by-area.kv.map(-> $k, $v { $k => $v.elems });
 
-    # One verdict per test, counted over the tests that hold a language rule.
+    # One verdict per test and engine, counted over the tests that hold a
+    # language rule.
     my %seen;
     my %stat = rules => @rules.elems, divergences => @div.elems, unsure => @rules.grep({ !.sure }).elems,
-               tests => 0, pass => 0, family => 0, differs => 0, timeout => 0, own => 0;
+               tests => 0, confirmed => 0, own => 0, 'fam-full' => 0, 'fam-part' => 0,
+               'rakupp-pass' => 0, 'rakupp-no' => 0, 'rakupp-skip' => 0,
+               'rakudo-pass' => 0, 'rakudo-fail' => 0, 'rakudo-timeout' => 0;
     for @rules -> $c {
         next if %seen{$c.test}++;
         %stat<tests>++;
-        if    $c.rakudo eq 'pass'           { %stat<pass>++ }
-        elsif $c.rakudo eq 'family'         { %stat<family>++ }
-        elsif $c.rakudo eq 'timeout'        { %stat<timeout>++ }
-        elsif $c.cause  eq 'drives-rakupp'  { %stat<own>++ }
-        else                                { %stat<differs>++ }
+        %stat<confirmed>++ if $c.confirmed;
+        if $c.family {
+            %stat{ $c.agree == $c.nprobes ?? 'fam-full' !! 'fam-part' }++;
+            next;
+        }
+        %stat{ $c.rakupp eq 'pass' ?? 'rakupp-pass' !! $c.rakupp eq 'skip' ?? 'rakupp-skip' !! 'rakupp-no' }++;
+        if    $c.rakudo eq 'pass'    { %stat<rakudo-pass>++ }
+        elsif $c.rakudo eq 'timeout' { %stat<rakudo-timeout>++ }
+        elsif $c.own                 { %stat<own>++ }
+        else                         { %stat<rakudo-fail>++ }
     }
 
     my $out = 'out' ~ (%SITE<out-dir> // base());
@@ -648,13 +722,15 @@ sub MAIN() {
         page-shell('Where Raku++ differs on purpose — ' ~ %SITE<title>,
                    render-divergences(@div), nav-html(%count, 'divergences')));
     write-page("$out/open/index.html",
-        page-shell('Tests Rakudo does not pass — ' ~ %SITE<title>,
+        page-shell('Not confirmed on both engines — ' ~ %SITE<title>,
                    render-open(@rules), nav-html(%count, 'open')));
 
     spurt "$out/search-index.json", search-index(@all);
 
     say "built {%count.elems} area pages into $out/  ({@rules.elems} rules from {%stat<tests>} tests, " ~
         "{@div.elems} divergences)";
-    say "tests on {%SITE<oracle>}: {%stat<pass>} pass, {%stat<family>} families, {%stat<differs>} differ, " ~
-        "{%stat<timeout>} time out, {%stat<own>} Raku++ only";
+    say "tests: {%stat<confirmed>} confirmed on both engines of {%stat<tests>}; Raku++ passes " ~
+        "{%stat<rakupp-pass>}, does not {%stat<rakupp-no>}, not run {%stat<rakupp-skip>}; Rakudo passes {%stat<rakudo-pass>}, does not " ~
+        "{%stat<rakudo-fail>}, times out {%stat<rakudo-timeout>}, cannot run {%stat<own>}; families " ~
+        "{%stat<fam-full>} full, {%stat<fam-part>} partial";
 }

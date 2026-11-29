@@ -13,6 +13,7 @@
     repo       => 'https://github.com/ash/raku.online/tree/main/sites/spec',
     rakupp     => 'https://github.com/ash/rakupp',
     oracle     => 'Rakudo 2026.11',
+    engine     => 'Raku++ 5.11.0-81',       # a clean build of rakupp commit ed20744b
     extracted  => '29 November 2026',
     # Records about Raku++ alone (a crash, speed, a backend) stay out of
     # src/data/cases.tsv; the reading page says how many the extraction made.

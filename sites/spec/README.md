@@ -206,8 +206,8 @@ one line of `src/data/cases.tsv`.
 
 That file is not written here. It comes from rakupp's
 `docs/dev/findings/rule-ledger-pilot-2026-11-29`: its `tools/merge.py` joins the
-extracted sentences to the commit that added each test and to what Rakudo said
-when the test was run, and writes `cases.tsv` there. Copy it over to refresh:
+extracted sentences to the commit that added each test and to what Raku++ and
+Rakudo each said when the test was run, and writes `cases.tsv` there. Copy it over to refresh:
 
 ```sh
 cp ../../../rakupp/docs/dev/findings/rule-ledger-pilot-2026-11-29/cases.tsv src/data/
@@ -220,10 +220,14 @@ Three things to know before changing it:
   headers under a brief (in that directory) and nobody has reviewed the result
   one by one. The site says so on every page; keep it saying so until that
   changes.
-* **The Rakudo verdict belongs to a test, not a rule.** It records whether the
-  whole test file passes on Rakudo, so `cases.raku` prints it on the test's
-  heading and never on a rule. A rule-level badge would claim a check nobody
-  made.
+* **A verdict belongs to a test, not a rule.** It records whether the whole
+  test file passes, so `cases.raku` prints it on the test's heading and never
+  on a rule. A rule-level badge would claim a check nobody made.
+* **A heading names both engines.** "Passes on Rakudo" alone says nothing about
+  Raku++. Each regression test shows what Raku++ did and what Rakudo did; a
+  sibling family shows on how many of its probes Raku++ gives Rakudo's answer
+  (from rakupp's `t/siblings/known.txt`). `engine` and `oracle` in
+  `src/cases/site.raku` name the two builds the data was taken under.
 * **`cases.raku` runs nothing.** There is no `--verify`: a rule has no runnable
   example of its own yet. The example under a rule is prose from the header.
 

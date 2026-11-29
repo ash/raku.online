@@ -1,7 +1,7 @@
 // cases.js — the filter above a page of cases (/spec/cases/<area>/).
 // A page lists a few hundred rules grouped by test; the box narrows them to the
-// ones that mention every word typed, and the checkbox to the tests Rakudo does
-// not pass. A test with no rule left is hidden with its heading.
+// ones that mention every word typed, and the checkbox to the tests that are not
+// confirmed on both engines. A test with no rule left is hidden with its heading.
 (function () {
   'use strict';
 
@@ -17,8 +17,7 @@
     sec.querySelectorAll('.case-rules > li').forEach(function (li) {
       rules.push({ el: li, text: (li.textContent + ' ' + name).toLowerCase() });
     });
-    var v = sec.getAttribute('data-rakudo');
-    groups.push({ el: sec, rules: rules, passes: v === 'pass' || v === 'family' });
+    groups.push({ el: sec, rules: rules, passes: sec.getAttribute('data-confirmed') === '1' });
   });
   var total = 0;
   groups.forEach(function (g) { total += g.rules.length; });
