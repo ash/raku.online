@@ -1,15 +1,16 @@
 # spec — the Raku++ specification sites
 
-Two sites, one source tree, one deploy. Both are served from
+Three sites, one source tree, one deploy. All are served from
 **[raku.online/spec](https://raku.online/spec/)** (GitHub Pages),
-and in both every example runs live in your browser via the same WebAssembly
-build of [Raku++](https://github.com/ash/rakupp) that powers the
+and in the first two every example runs live in your browser via the same
+WebAssembly build of [Raku++](https://github.com/ash/rakupp) that powers the
 [raku.online](https://raku.online/) playground.
 
 | Site | URL | What it is |
 |---|---|---|
 | **Spec** | `/` | The readable feature guide — one page per feature, prose plus runnable examples. 129 pages. |
 | **Rules** | `/rules/` | The exhaustive reference: every operator filed by precedence level, and every type with its hierarchy, signatures and return types. 536 pages. |
+| **Cases** | `/cases/` | Rules found by fixing: one sentence per rule, taken from the header of the regression test that holds it, under the test's name and what Rakudo said about it. 4,022 rules in 22 areas. See [Cases](#cases). |
 
 Where [Roast](https://github.com/Raku/roast) is a conformance *test suite* and
 [docs.raku.org](https://docs.raku.org/) documents the *library*, these sites pin
@@ -195,12 +196,48 @@ with a flat Roast gate is noise.
 
 ---
 
+## Cases
+
+The Spec is written from features and the Rules from the documentation. Cases
+come from the other end, from what broke: every regression test in rakupp
+(`t/regression/*.raku`, `t/siblings/families/*.txt`) opens with a comment that
+says what was wrong and what is right, and each rule those comments state is
+one line of `src/data/cases.tsv`.
+
+That file is not written here. It comes from rakupp's
+`docs/dev/findings/rule-ledger-pilot-2026-11-29`: its `tools/merge.py` joins the
+extracted sentences to the commit that added each test and to what Rakudo said
+when the test was run, and writes `cases.tsv` there. Copy it over to refresh:
+
+```sh
+cp ../../../rakupp/docs/dev/findings/rule-ledger-pilot-2026-11-29/cases.tsv src/data/
+rakupp cases.raku
+```
+
+Three things to know before changing it:
+
+* **The sentences are extracted, not written.** A language model read the test
+  headers under a brief (in that directory) and nobody has reviewed the result
+  one by one. The site says so on every page; keep it saying so until that
+  changes.
+* **The Rakudo verdict belongs to a test, not a rule.** It records whether the
+  whole test file passes on Rakudo, so `cases.raku` prints it on the test's
+  heading and never on a rule. A rule-level badge would claim a check nobody
+  made.
+* **`cases.raku` runs nothing.** There is no `--verify`: a rule has no runnable
+  example of its own yet. The example under a rule is prose from the header.
+
+A rule's address is the test's name and the rule's number in that header —
+`/cases/syntax/#term-or-operator.2` — so it survives a re-extraction as long as
+the header keeps its order.
+
 ## Layout
 
 ```
 build.raku            the Spec generator            -> out/
 rules.raku            the Rules generator           -> out/rules/
-verify.sh             build both + all three checks (pre-push gate)
+cases.raku            the Cases generator           -> out/cases/
+verify.sh             build all three + the checks (pre-push gate)
 tools/                the extractors above
 src/
   site.raku           Spec config
@@ -210,7 +247,10 @@ src/
     site.raku         Rules config: topics, and the precedence ladder
     adjudications.raku  hand-written rulings on disagreements
     pages/<topic>/*.md  hand-written rule pages
+  cases/
+    site.raku         Cases config: the areas
   data/*.raku         generated, committed — the site build reads only these
+  data/cases.tsv      the cases, written in rakupp (see Cases)
 out/                  generated site (git-ignored)
 ```
 
@@ -261,16 +301,17 @@ for code that is meant to fail — shown, never run, never verified.
 ```sh
 rakupp build.raku                  # the Spec  -> out/
 rakupp rules.raku                  # the Rules -> out/rules/
+rakupp cases.raku                  # the Cases -> out/cases/
 rakupp path/to/rakus.raku 8080 out # preview at http://127.0.0.1:8080/
 ```
 
 ## Publishing
 
-Both sites publish as part of **raku.online**, at `/spec/` and `/spec/rules/`.
+The sites publish as part of **raku.online**, at `/spec/`, `/spec/rules/` and `/spec/cases/`.
 Build them into the site tree and commit the result:
 
 ```sh
-../../build.sh spec        # build.raku --clean && rules.raku, then -> www/spec
+../../build.sh spec        # build.raku --clean, rules.raku, cases.raku, then -> www/spec
 ```
 
 then commit `www/` **together with** these sources, and push. The repo's

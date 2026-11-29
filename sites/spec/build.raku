@@ -468,12 +468,13 @@ class Renderer {
 
 sub nav-html(%site, %by-cat, $current) {
     my @parts = '<nav class="sidebar"><div class="sidebar-head">' ~
-        # Both sites, one active — so the way back is always visible, not just a
-        # link in the footer.
+        # All three sites, one active — so the way across is always visible, not
+        # just a link in the footer.
         '<div class="brandbar"><span class="wordmark">Raku++</span>' ~
         '<span class="siteswitch">' ~
         '<a class="sw active" href="' ~ ($BASE || "/") ~ '">spec</a>' ~
         '<a class="sw" href="' ~ $BASE ~ '/rules/">rules</a>' ~
+        '<a class="sw" href="' ~ $BASE ~ '/cases/">cases</a>' ~
         '</span></div>' ~
         '<div class="site-search"><input type="search" placeholder="Search the spec…" ' ~
         'aria-label="Search the spec" autocomplete="off" spellcheck="false">' ~

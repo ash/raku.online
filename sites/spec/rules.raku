@@ -1012,12 +1012,13 @@ sub nav-label($e --> Str) {
 
 sub nav-html(%by-topic, $current --> Str) {
     my @parts = '<nav class="sidebar"><div class="sidebar-head">' ~
-        # Both sites, one active — so the way back to the spec is always visible,
-        # not just a link in the footer.
+        # All three sites, one active — so the way back to the spec is always
+        # visible, not just a link in the footer.
         '<div class="brandbar"><span class="wordmark">Raku++</span>' ~
         '<span class="siteswitch">' ~
         '<a class="sw" href="' ~ (%SITE<spec-base> // '/') ~ '">spec</a>' ~
         '<a class="sw active" href="' ~ base() ~ '/">rules</a>' ~
+        '<a class="sw" href="' ~ (%SITE<spec-base> // '') ~ '/cases/">cases</a>' ~
         '</span></div>' ~
         '<div class="site-search"><input type="search" placeholder="Search the rules…" ' ~
         'aria-label="Search the rules" autocomplete="off" spellcheck="false">' ~

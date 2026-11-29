@@ -40,6 +40,11 @@ echo "==> Spec"
 echo "==> Rules"
 "$RAKUPP" rules.raku --verify --rakupp="$RAKUPP" ${ORACLE:+--oracle="$ORACLE"}
 
+# The Cases sub-site into out/cases. It runs nothing: its sentences and what
+# Rakudo said about each test come ready-made in src/data/cases.tsv.
+echo "==> Cases"
+"$RAKUPP" cases.raku
+
 echo
 echo "$(find out -name '*.html' | wc -l | tr -d ' ') page(s) built and verified."
 echo "Nothing was published: push to main and GitHub Pages rebuilds the site."

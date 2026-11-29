@@ -126,7 +126,7 @@ build_modules() {
 
 build_spec() {
     echo "spec -> www/spec"
-    ( cd "$ROOT/sites/spec" && "$RAKUPP" build.raku --clean && "$RAKUPP" rules.raku )
+    ( cd "$ROOT/sites/spec" && "$RAKUPP" build.raku --clean && "$RAKUPP" rules.raku && "$RAKUPP" cases.raku )
     rm -rf "$WWW/spec"
     cp -R "$ROOT/sites/spec/out" "$WWW/spec"
 }

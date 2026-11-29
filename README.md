@@ -42,6 +42,7 @@ program still runs in a fraction of a second:
 | `/drills/` | Moved to learn.raku.online/drills/ — a redirect page here; the drills themselves are `learn/drills/` | `learn/` |
 | `/spec/` | The Raku++ specification | generated from `sites/spec/` |
 | `/spec/rules/` | Raku Rules — the exhaustive rulebook | generated from `sites/spec/` |
+| `/spec/cases/` | Raku Cases — rules found by fixing, one sentence each, from the headers of rakupp's regression tests, with what Rakudo said about each test. The data is `sites/spec/src/data/cases.tsv`, written in rakupp | generated from `sites/spec/` |
 | `/grid/` | Rakugrid, browsable — every recorded test on every engine, with the divergences, rulings and crashes | generated from `sites/grid/` |
 | `/map/` | Rakumap’s generated programs, grouped by topic, each showing what Rakudo and Raku++ printed and whether they agree. The outputs come from `rakupp build.raku --record` (committed as `sites/map/src/results.raku`); re-record when the corpus or the engine changes | generated from `sites/map/` |
 | `/faq/` | Task-shaped answers to common questions, including what 6.e adds to 6.d | generated from `sites/faq/` |
