@@ -453,8 +453,8 @@ sub when-of(Str $row --> Int) {
     $2 * 10000 + ($m + 1) * 100 + ($0 // 0)
 }
 
-# The first table in a file, newest row on top: the posts on andrewshitov.com
-# in BLOG.md, the mentions in MENTIONS.md. rakupp keeps both oldest first (a
+# The first table in a file, newest row on top: the posts in BLOG.md, the
+# mentions in MENTIONS.md. rakupp keeps both oldest first (a
 # new row goes at the bottom), so they are turned over here — only when they
 # are, so a file that one day keeps them newest first stays as it is. Only the
 # first table: BLOG.md's second is the dev.to series, which reads in order.
@@ -715,8 +715,8 @@ sub inuse-page(@adoptions, Int $showcases, :@posts, :@mentions, :@talks --> Str)
             <div class="sr-card link">
               <h3><a href="/in-use/blog/">Blog posts</a></h3>
               <p>
-                {spell(@posts.elems).tc} posts on andrewshitov.com since the
-                announcement — a release, a feature, or a corner of the language
+                {spell(@posts.elems).tc} posts since the announcement, on
+                andrewshitov.com and the Raku Advent Calendar — a release, a feature, or a corner of the language
                 at a time — and the language ones again on dev.to, as a series.
               </p>
               <p class="sr-more">Latest: {out($post[1])}, {inline($post[0])}</p>
