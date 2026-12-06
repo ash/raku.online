@@ -40,7 +40,7 @@
       { href: '/showcase/',        label: 'Showcase', hue: 'inuse', note: 'Projects built on Raku++' },
       { href: '/live/',            label: 'Live',     hue: 'inuse', note: 'Existing tools, run unmodified' },
       { href: '/webraku/',         label: 'Webraku',  hue: 'inuse', note: 'Web apps in one Raku program, live' },
-      { href: '/in-use/blog/',     label: 'Blog',     hue: 'inuse', note: 'Posts on andrewshitov.com and dev.to' },
+      { href: '/in-use/blog/',     label: 'Blog',     hue: 'inuse', note: 'Blog posts by the author' },
       { href: '/in-use/mentions/', label: 'Mentions', hue: 'inuse', note: 'What other people wrote about it' },
       { href: '/in-use/talks/',    label: 'Talks',    hue: 'inuse', note: 'Conference talks' },
       { href: '/slides/',          label: 'Slides',   hue: 'inuse', note: 'Raku++ in seventeen slides, and the PDF' }
@@ -50,9 +50,12 @@
     // program through librakupp, and finally a board's firmware: an Arduino's,
     // then a BBC micro:bit's (spelt as its makers spell it). /embed/ is a
     // prefix match, so it stays lit on /embed/js/ and /embed/wordpress/ as well.
+    // The DOM playground sits with Embed: it is where Raku for a web page is
+    // tried out, though it lives under /play/.
     { label: 'Integrate', items: [
       { href: '/editors/',  label: 'Editors', hue: 'editors',  note: 'VS Code, Emacs, Neovim, Jupyter, agents' },
       { href: '/embed/',    label: 'Embed',   hue: 'embed',    note: 'Web pages, WordPress, spreadsheets' },
+      { href: '/play/dom/', label: 'DOM playground', hue: 'embed', note: 'HTML and Raku, and the page they make' },
       { href: '/bindings/', label: 'SDK',     hue: 'bindings', note: 'Python, JS, Go, Rust, C++, Wolfram' },
       { href: '/arduino/',  label: 'Arduino', hue: 'arduino',  note: 'Raku programs as firmware' },
       { href: '/microbit/', label: 'micro:bit', hue: 'microbit', note: 'Raku on the BBC micro:bit' }
@@ -98,6 +101,15 @@
 
   function here(path, href) {
     return path === href || path.indexOf(href) === 0;
+  }
+  // A tab of its own lights only when no entry in a group is a closer match:
+  // /play/dom/ is the DOM playground's, under Integrate, not Play's.
+  function closerInGroup(path, href) {
+    return SECTIONS.some(function (g) {
+      return g.items && g.items.some(function (it) {
+        return !it.out && here(path, it.href) && it.href.length > href.length;
+      });
+    });
   }
 
   function hue(n, h) { if (h) n.style.setProperty('--h', 'var(--hue-' + h + ')'); }
@@ -145,7 +157,7 @@
       if (!s.items) {
         var a = el('a', { class: 'shell-tab', href: s.href }, s.label);
         hue(a, s.hue);
-        if (here(path, s.href)) a.setAttribute('aria-current', 'page');
+        if (here(path, s.href) && !closerInGroup(path, s.href)) a.setAttribute('aria-current', 'page');
         nav.appendChild(a);
         return;
       }
