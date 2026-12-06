@@ -203,7 +203,7 @@ check_theme_refs() {
 # place of this script, so a page without it would get no bar there either.
 check_shell() {
     missing=""
-    for page in "$WWW/index.html" "$WWW/play/index.html" \
+    for page in "$WWW/index.html" "$WWW/play/index.html" "$WWW/play/dom/index.html" \
                 "$WWW/rakupp/index.html" "$WWW/embed/index.html" "$WWW/embed/js/index.html" \
                 "$WWW/embed/spreadsheets/index.html" \
                 "$WWW/install/index.html" \
@@ -321,7 +321,7 @@ stamp_cache_tag() {
     # separate bug in the operator-matrix cell — see tools/matrix.raku.)
     tag=$(cat "$WWW"/rakujs.wasm "$WWW"/rakujs.js \
               "$WWW"/play/examples.js "$WWW"/play/worker.js | md5 -q | cut -c1-8)
-    LC_ALL=C sed -i '' -E "s/\?v=[0-9a-f]{8}/?v=$tag/g" "$WWW"/play/index.html "$WWW"/raku.js "$WWW"/editors/lsp/index.html
+    LC_ALL=C sed -i '' -E "s/\?v=[0-9a-f]{8}/?v=$tag/g" "$WWW"/play/index.html "$WWW"/play/dom/index.html "$WWW"/raku.js "$WWW"/editors/lsp/index.html
     echo "cache tag: ?v=$tag"
 
     # The language-server client (editors/lsp/: client, worker, reference) has
