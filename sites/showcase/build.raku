@@ -17,6 +17,10 @@
 # BLOG.md, MENTIONS.md and TALKS.md become /in-use/blog/, /in-use/mentions/ and
 # /in-use/talks/, and the hub's cards for them are read out of the same files.
 #
+# And /news/: rakupp's news/ folder, a short report of each week's
+# developments, one file per week named by its date. Each week gets a page,
+# and /news/ shows the latest in full with the earlier ones listed under it.
+#
 # The sources are synced in by ./sync.sh; the Markdown handled here is what
 # those READMEs actually use — headings, fenced code, lists, tables, quotes,
 # inline emphasis/code/links — and nothing more, on purpose.
@@ -94,6 +98,10 @@ sub link-target(Str $t --> Str) {
     return $BASE ~ '/' if $path eq 'showcase';
     return $LIVE ~ '/' if $path eq 'live';
     return '/in-use/adoptions/' if $path eq 'live/ADOPTIONS.md';
+    return '/news/' if $path eq 'news';
+    if @path.elems == 2 && @path[0] eq 'news' && @path[1] ~~ / ^ (\d**4 '-' \d\d '-' \d\d) '.md' $ / {
+        return '/news/' ~ ~$0 ~ '/';
+    }
     for WRITING -> $w {
         return '/in-use/' ~ $w.key ~ '/' if $path eq $w.value ~ '.md';
     }
@@ -133,7 +141,7 @@ sub heading(Int $level, Str $text --> Str) {
 }
 
 sub bullet-of(Str $line) {
-    my $m = $line ~~ / ^ (\s*) ('- ' | \d+ '. ') /;
+    my $m = $line ~~ / ^ (\s*) ('- ' | '* ' | \d+ '. ') /;
     $m ?? [ (~$m[0]).chars, (~$m[0]).chars + (~$m[1]).chars ] !! Nil
 }
 
@@ -319,6 +327,9 @@ my constant FOOT-LIVE =
 my constant FOOT-WRITING =
     'The posts and talks are the project\'s own; the mentions are other people\'s, dated and linked, warm or not.';
 
+my constant FOOT-NEWS =
+    'One report a week, also sent to the <a href="https://rakuweekly.blog">Raku Weekly</a>. Every change, in full, is in the CHANGELOG.';
+
 # ---- parsing the index table ----------------------------------------------
 
 sub title-of(Str $md --> Str) {
@@ -441,6 +452,54 @@ sub writing-page(Str $slug --> Str) {
         ~ $file ~ "\">$file on GitHub ↗</a></p>"
         ~ "\n" ~ render($md);
     page($title.contains('Raku++') ?? $title !! "$title — Raku++", $body, FOOT-WRITING)
+}
+
+# ---- /news/ — one report a week -------------------------------------------
+
+# The reports' dates, newest first: src/news/2026-12-08.md is 2026-12-08.
+sub news-dates() {
+    return () unless 'src/news'.IO.d;
+    dir('src/news').map(*.basename)
+        .grep(/ ^ \d**4 '-' \d\d '-' \d\d '.md' $ /)
+        .map(*.subst(/ '.md' $ /, '')).sort.reverse
+}
+
+sub news-page(Str $date --> Str) {
+    my $md = slurp("src/news/$date.md");
+    @CTX = 'news',;
+    my $title = title-of($md) || "Raku++ news, $date";
+    my $body = '<p class="crumb"><a href="/news/">← News</a></p>'
+        ~ "\n<h1>" ~ inline($title) ~ '</h1>'
+        ~ "\n<p class=\"sc-actions\"><a class=\"sc-btn ghost\" href=\"" ~ %SITE<gh-base>
+        ~ "news/$date.md\">On GitHub ↗</a></p>"
+        ~ "\n" ~ render($md);
+    page($title, $body, FOOT-NEWS, desc => "What changed in Raku++: $title.")
+}
+
+# The latest report in full, its title a link to its own page, then the
+# earlier weeks as a list.
+sub news-index(@dates --> Str) {
+    @CTX = 'news',;
+    my @body = '<h1>Raku++ news</h1>',
+        '<p>What changed in Raku++ each week, in a few short points with links to '
+        ~ 'the commits and to examples you can try. Easier to read than the '
+        ~ '<a href="' ~ %SITE<gh-base> ~ 'CHANGELOG.md">CHANGELOG</a>.</p>';
+    if @dates {
+        my $md = slurp("src/news/{@dates[0]}.md");
+        my $title = title-of($md) || @dates[0];
+        @body.push('<h2 id="latest"><a href="/news/' ~ @dates[0] ~ '/">' ~ inline($title) ~ '</a></h2>');
+        # The report's own ## sections sit one level under its title here.
+        @body.push(render($md.lines.map({ .starts-with('## ') ?? '#' ~ $_ !! $_ }).join("\n")));
+        if @dates.elems > 1 {
+            @body.push('<h2 id="earlier">Earlier weeks</h2>');
+            @body.push('<ul>' ~ @dates[1..*].map(-> $d {
+                my $t = title-of(slurp("src/news/$d.md")) || $d;
+                '<li><a href="/news/' ~ $d ~ '/">' ~ inline($t) ~ '</a></li>'
+            }).join ~ '</ul>');
+        }
+    }
+    page('Raku++ news', @body.join("\n"), FOOT-NEWS,
+         desc => 'What changed in Raku++ each week, in short points with links.')
 }
 
 # A table row's date — "13 July 2026", or "August 2026" for a mention with no
@@ -869,7 +928,16 @@ sub MAIN(Bool :$clean = False) {
         spurt("out/in-use/{$w.key}/index.html", writing-page($w.key));
     }
 
+    my @news = news-dates();
+    mkdir('out/news');
+    for @news -> $d {
+        mkdir("out/news/$d");
+        spurt("out/news/$d/index.html", news-page($d));
+    }
+    spurt('out/news/index.html', news-index(@news));
+
     say "built {@PROJECTS.elems} showcase page(s) + {@ENTRIES.elems} live page(s)"
         ~ " + 2 indexes + the /in-use/ hub ({@adoptions.elems} adoptions,"
-        ~ " {@posts.elems} posts, {@mentions.elems} mentions, {@talks.elems} upcoming talks) -> out/";
+        ~ " {@posts.elems} posts, {@mentions.elems} mentions, {@talks.elems} upcoming talks)"
+        ~ " + {@news.elems} news report(s) -> out/";
 }

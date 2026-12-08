@@ -40,6 +40,7 @@
       { href: '/showcase/',        label: 'Showcase', hue: 'inuse', note: 'Projects built on Raku++' },
       { href: '/live/',            label: 'Live',     hue: 'inuse', note: 'Existing tools, run unmodified' },
       { href: '/webraku/',         label: 'Webraku',  hue: 'inuse', note: 'Web apps in one Raku program, live' },
+      { href: '/news/',            label: 'News',     hue: 'inuse', note: 'What changed this week' },
       { href: '/in-use/blog/',     label: 'Blog',     hue: 'inuse', note: 'Blog posts by the author' },
       { href: '/in-use/mentions/', label: 'Mentions', hue: 'inuse', note: 'What other people wrote about it' },
       { href: '/in-use/talks/',    label: 'Talks',    hue: 'inuse', note: 'Conference talks' },

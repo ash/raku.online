@@ -61,4 +61,11 @@ for f in BLOG MENTIONS TALKS; do
     cp "$ROOT/$f.md" "$DEST/$f.md"
 done
 
-echo "synced $(ls "$DEST/showcase"/*.md | wc -l | tr -d ' ') showcase + $(ls "$DEST/live"/*.md | wc -l | tr -d ' ') live + 3 writing file(s) from $ROOT"
+# The weekly reports, one file per week named by its date: /news/.
+mkdir -p "$DEST/news"
+rm -f "$DEST/news"/*.md
+for f in "$ROOT"/news/????-??-??.md; do
+    [ -f "$f" ] && cp "$f" "$DEST/news/"
+done
+
+echo "synced $(ls "$DEST/showcase"/*.md | wc -l | tr -d ' ') showcase + $(ls "$DEST/live"/*.md | wc -l | tr -d ' ') live + 3 writing file(s) + $(ls "$DEST/news"/*.md 2>/dev/null | wc -l | tr -d ' ') news report(s) from $ROOT"

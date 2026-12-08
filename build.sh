@@ -149,12 +149,13 @@ build_examples() {
 # /in-use/talks/, from rakupp's BLOG.md, MENTIONS.md and TALKS.md. Run
 # sites/showcase/sync.sh first.
 build_showcase() {
-    echo "showcase -> www/showcase + www/live + www/in-use"
+    echo "showcase -> www/showcase + www/live + www/in-use + www/news"
     ( cd "$ROOT/sites/showcase" && "$RAKUPP" build.raku --clean )
-    rm -rf "$WWW/showcase" "$WWW/live" "$WWW/in-use"
+    rm -rf "$WWW/showcase" "$WWW/live" "$WWW/in-use" "$WWW/news"
     cp -R "$ROOT/sites/showcase/out/showcase" "$WWW/showcase"
     cp -R "$ROOT/sites/showcase/out/live" "$WWW/live"
     cp -R "$ROOT/sites/showcase/out/in-use" "$WWW/in-use"
+    cp -R "$ROOT/sites/showcase/out/news" "$WWW/news"
 }
 
 # The grid is built from the Rakugrid checkout, which only exists on the machine
@@ -264,9 +265,9 @@ check_excel_engine() {
 # No page may link to a sub-site's old root-absolute paths. Both generators take
 # a base from their site.raku; this catches a regression in that plumbing.
 check_no_stray_absolutes() {
-    stray=$(grep -rhoE '(href|src)="/[a-z0-9-]+' "$LEARN/tour" "$WWW/spec" "$WWW/faq" "$LEARN/cookbook" "$WWW/book" "$LEARN/deep" "$WWW/modules" "$WWW/grid" "$WWW/pace" "$WWW/lineage" "$WWW/film" "$WWW/map" "$LEARN/examples" "$WWW/showcase" "$WWW/live" "$WWW/in-use" --include='*.html' 2>/dev/null \
+    stray=$(grep -rhoE '(href|src)="/[a-z0-9-]+' "$LEARN/tour" "$WWW/spec" "$WWW/faq" "$LEARN/cookbook" "$WWW/book" "$LEARN/deep" "$WWW/modules" "$WWW/grid" "$WWW/pace" "$WWW/lineage" "$WWW/film" "$WWW/map" "$LEARN/examples" "$WWW/showcase" "$WWW/live" "$WWW/in-use" "$WWW/news" --include='*.html' 2>/dev/null \
             | sed 's/.*="//' | sort -u \
-            | grep -vE '^/(tour|spec|grid|pace|lineage|film|map|faq|cookbook|book|deep|modules|ecosystem|theme|play|rakupp|embed|builder|demo|examples|showcase|live|in-use|install|raku|slides)$' || true)
+            | grep -vE '^/(tour|spec|grid|pace|lineage|film|map|faq|cookbook|book|deep|modules|ecosystem|theme|play|rakupp|embed|builder|demo|examples|showcase|live|in-use|news|install|raku|slides)$' || true)
     [ -z "$stray" ] || { echo "links escaping their base: $stray" >&2; exit 1; }
     echo "check: no sub-site link escapes its base"
     check_no_unexpanded_base

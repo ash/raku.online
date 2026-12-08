@@ -35,6 +35,7 @@ program still runs in a fraction of a second:
 | `/in-use/adoptions/` | The adoptions list in full — rendered from `rakupp/live/ADOPTIONS.md`, synced in like every other README here | generated from `sites/showcase/` |
 | `/in-use/blog/` | Our own posts, on andrewshitov.com and dev.to — rendered from `rakupp/BLOG.md`, synced the same way | generated from `sites/showcase/` |
 | `/in-use/mentions/` | What other people wrote about Raku++ — rendered from `rakupp/MENTIONS.md`, synced the same way | generated from `sites/showcase/` |
+| `/news/` | Raku++ news: a short report of each week's developments, newest in full on top, one page per week at `/news/YYYY-MM-DD/` — rendered from `rakupp/news/`, synced the same way. The same report goes to the Raku Weekly | generated from `sites/showcase/` |
 | `/in-use/talks/` | Conference talks, upcoming and past — rendered from `rakupp/TALKS.md`, synced the same way | generated from `sites/showcase/` |
 | `/examples/` | Moved to learn.raku.online/examples/ — redirect pages here; built into `learn/examples` from `sites/examples/` | `learn/` |
 | `/showcase/` | The showcase — one page per `rakupp/showcase` project, from its README | generated from `sites/showcase/` |
