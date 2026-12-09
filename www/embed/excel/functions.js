@@ -11,7 +11,7 @@
 var RakuExcel = (function () {
   'use strict';
 
-  var TAG = '61c05bfe6a';                 // build stamp; see rakusheet-worker.js
+  var TAG = 'db96a33598';                 // build stamp; see rakusheet-worker.js
   var TIMEOUT_MS = 15000;            // one batch; a longer one is stopped
   var BATCH_DELAY_MS = 10;
   var MAX_BATCH = 500;
